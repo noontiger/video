@@ -18,7 +18,7 @@ const themes = [
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Video Gallery</title>
-    <meta name="description" content="A video gallery supporting YouTube, Bilibili, and local video playback with filters and themes." />
+    <meta name="description" content="Bilibili 优先的视频画廊，支持 YouTube / Bilibili / Vimeo 嵌入、本地文件播放、每日推荐与皮肤切换。" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
@@ -42,22 +42,25 @@ const themes = [
           <img src="/video/logo-light.png" alt="Video Gallery" />
         </a>
 
-        <details class="theme-wrap" id="theme-wrap">
-          <summary class="theme-btn" aria-label="切换皮肤">
-            <span class="theme-dot" style="background:var(--accent)"></span>
-            <span id="theme-current">Crimson</span>
-          </summary>
-          <div class="theme-menu">
-            {
-              themes.map((t) => (
-                <button type="button" class="theme-opt" data-theme-value={t.id}>
-                  <span class="theme-dot" style={`background:${t.color}`}></span>
-                  <span class="theme-label">{t.label}</span>
-                </button>
-              ))
-            }
-          </div>
-        </details>
+        <div class="nav-actions">
+          <button class="create-btn" type="button" id="create-btn">＋ 创建视频</button>
+          <details class="theme-wrap" id="theme-wrap">
+            <summary class="theme-btn" aria-label="切换皮肤">
+              <span class="theme-dot" style="background:var(--accent)"></span>
+              <span id="theme-current">Crimson</span>
+            </summary>
+            <div class="theme-menu">
+              {
+                themes.map((t) => (
+                  <button type="button" class="theme-opt" data-theme-value={t.id}>
+                    <span class="theme-dot" style={`background:${t.color}`}></span>
+                    <span class="theme-label">{t.label}</span>
+                  </button>
+                ))
+              }
+            </div>
+          </details>
+        </div>
       </div>
     </nav>
 
@@ -66,18 +69,29 @@ const themes = [
       <section class="hero">
         <div class="container">
           <h1>Video Collection</h1>
-          <p>YouTube / Bilibili / Vimeo / 本地文件 — 一站播放。支持来源、分类、时长、大小筛选。</p>
+          <p>Bilibili 优先 · 支持 YouTube / Vimeo 嵌入与本地文件播放 · 每日自动推荐 · 来源 / 频道 / 分类 / 时长筛选。</p>
           <span class="count" id="count">{videos.length} videos</span>
         </div>
       </section>
 
-      <!-- ============ FILTERS ============ -->
+      <!-- ============ 今日推荐（每日自动更换） ============ -->
+      <section class="container">
+        <div class="featured-wrap" id="featured" aria-live="polite"></div>
+      </section>
+
+      <!-- ============ FILTERS（横向） ============ -->
       <section class="filters">
-        <div class="container">
+        <div class="container filters-row">
           <div class="filter-group">
             <label for="filter-source">来源</label>
             <select id="filter-source">
               {Object.entries(filterLabels.source).map(([k, v]) => <option value={k}>{v}</option>)}
+            </select>
+          </div>
+          <div class="filter-group">
+            <label for="filter-channel">频道</label>
+            <select id="filter-channel">
+              {Object.entries(filterLabels.channel).map(([k, v]) => <option value={k}>{v}</option>)}
             </select>
           </div>
           <div class="filter-group">
@@ -104,7 +118,7 @@ const themes = [
               {Object.entries(filterLabels.sort).map(([k, v]) => <option value={k}>{v}</option>)}
             </select>
           </div>
-          <div class="filter-group">
+          <div class="filter-group grow">
             <label for="filter-search">搜索</label>
             <input type="text" id="filter-search" placeholder="标题 / 描述..." />
           </div>
@@ -119,9 +133,11 @@ const themes = [
             videos.map((v, i) => (
               <button
                 class="card"
+                type="button"
                 data-type={v.type}
                 data-source={v.source}
                 data-category={v.category}
+                data-channel={v.channel ?? ''}
                 data-duration={v.durationSec}
                 data-size={v.size}
                 data-date={v.date}
@@ -149,6 +165,7 @@ const themes = [
                   <p class="card-desc">{v.description}</p>
                   <div class="card-meta">
                     <span>{filterLabels.category[v.category]}</span>
+                    {v.channel && <span>{v.channel}</span>}
                     <span>{v.durationText}</span>
                     <span>{filterLabels.size[v.size]}</span>
                   </div>
@@ -161,7 +178,7 @@ const themes = [
     </main>
 
     <footer class="footer">
-      <div class="container">Built with Astro · Deployed to GitHub Pages</div>
+      <div class="container">Built with Astro · Bilibili-first · Deployed to GitHub Pages</div>
     </footer>
 
     <!-- ============ MODAL / LIGHTBOX ============ -->
@@ -174,8 +191,55 @@ const themes = [
       </div>
     </div>
 
+    <!-- ============ MODAL / 创建视频 ============ -->
+    <div class="modal" id="create-modal" aria-hidden="true">
+      <div class="modal-backdrop" data-close />
+      <div class="modal-box create-box">
+        <button class="modal-close" id="create-close" aria-label="Close">&times;</button>
+        <h3 class="create-title">创建视频</h3>
+        <div class="tabs">
+          <button type="button" class="tab active" id="tab-link">链接嵌入</button>
+          <button type="button" class="tab" id="tab-file">本地文件</button>
+        </div>
+
+        <div class="pane" id="pane-link">
+          <label class="field">
+            <span>视频链接（YouTube / Bilibili / Vimeo）</span>
+            <input type="url" id="cv-url" placeholder="https://www.bilibili.com/video/BVxxxx 或 https://youtu.be/xxxx" />
+          </label>
+          <label class="field">
+            <span>标题（可选）</span>
+            <input type="text" id="cv-link-title" placeholder="留空则自动取名" />
+          </label>
+        </div>
+
+        <div class="pane" id="pane-file" hidden>
+          <label class="field">
+            <span>视频文件（mp4 / webm / mov 等）</span>
+            <input type="file" id="cv-file" accept="video/*" />
+          </label>
+          <label class="field">
+            <span>标题（可选）</span>
+            <input type="text" id="cv-file-title" placeholder="留空则使用文件名" />
+          </label>
+          <p class="hint">本地文件仅在当前会话播放（不上传服务器），刷新后需重新添加。</p>
+        </div>
+
+        <label class="field">
+          <span>分类</span>
+          <select id="cv-cat">
+            {Object.entries(filterLabels.category).map(([k, v]) => <option value={k}>{v}</option>)}
+          </select>
+        </label>
+
+        <p class="cv-msg" id="cv-msg" />
+        <button class="btn-submit" type="button" id="cv-submit">添加到画廊</button>
+      </div>
+    </div>
+
     <script is:inline>
       (function () {
+        const grid = document.getElementById('grid');
         const modal = document.getElementById('modal');
         const player = document.getElementById('modal-player');
         const cap = document.getElementById('modal-cap');
@@ -184,19 +248,12 @@ const themes = [
         function openVideo(el) {
           const type = el.dataset.type;
           const title = el.dataset.title || '';
-          // Open the modal BEFORE injecting the player so the iframe initializes
-          // with correct dimensions — Bilibili/YouTube players size from the
-          // container, and a 0×0 start (inside a display:none modal) breaks them.
           modal.classList.add('open');
           modal.setAttribute('aria-hidden', 'false');
           document.body.style.overflow = 'hidden';
           let html = '';
           if (type === 'embed') {
             const url = el.dataset.embed;
-            // referrerpolicy="no-referrer" is REQUIRED for Bilibili's player to
-            // load on third-party domains (GitHub Pages): without it the browser
-            // sends Referer: https://noontiger.github.io/video/ and Bilibili
-            // rejects the embed with a black screen / "加载失败".
             html =
               '<iframe src="' +
               url +
@@ -210,7 +267,6 @@ const themes = [
           player.innerHTML = html;
           cap.textContent = title;
         }
-
         function closeVideo() {
           modal.classList.remove('open');
           modal.setAttribute('aria-hidden', 'true');
@@ -218,22 +274,26 @@ const themes = [
           document.body.style.overflow = '';
         }
 
-        document.querySelectorAll('.card').forEach((c) => c.addEventListener('click', () => openVideo(c)));
+        // Event delegation: covers server-rendered, daily-featured and
+        // runtime-created cards alike.
+        document.addEventListener('click', (e) => {
+          const card = e.target.closest('.card');
+          if (card && !modal.contains(card) && !createModal.contains(card)) openVideo(card);
+        });
         closeBtn.addEventListener('click', closeVideo);
         modal.querySelector('.modal-backdrop').addEventListener('click', closeVideo);
         document.addEventListener('keydown', (e) => {
-          if (e.key === 'Escape') closeVideo();
+          if (e.key === 'Escape') {
+            closeVideo();
+            closeCreate();
+          }
         });
-      })();
-    </script>
 
-    <script is:inline>
-      (function () {
-        const grid = document.getElementById('grid');
-        const cards = Array.from(grid.querySelectorAll('.card'));
+        // ---------- Filters ----------
         const count = document.getElementById('count');
         const inputs = {
           source: document.getElementById('filter-source'),
+          channel: document.getElementById('filter-channel'),
           category: document.getElementById('filter-category'),
           duration: document.getElementById('filter-duration'),
           size: document.getElementById('filter-size'),
@@ -249,9 +309,9 @@ const themes = [
           if (range === 'long') return sec >= 900;
           return true;
         }
-
         function matches(card) {
           if (inputs.source.value !== 'all' && card.dataset.source !== inputs.source.value) return false;
+          if (inputs.channel.value !== 'all' && (card.dataset.channel || '') !== inputs.channel.value) return false;
           if (inputs.category.value !== 'all' && card.dataset.category !== inputs.category.value) return false;
           if (!durationMatch(parseInt(card.dataset.duration || '0', 10), inputs.duration.value)) return false;
           if (inputs.size.value !== 'all' && card.dataset.size !== inputs.size.value) return false;
@@ -262,18 +322,17 @@ const themes = [
           }
           return true;
         }
-
         function comparator(a, b) {
           const sort = inputs.sort.value;
-          if (sort === 'default') return parseInt(a.dataset.index, 10) - parseInt(b.dataset.index, 10);
-          if (sort === 'duration-asc') return parseInt(a.dataset.duration, 10) - parseInt(b.dataset.duration, 10);
-          if (sort === 'duration-desc') return parseInt(b.dataset.duration, 10) - parseInt(a.dataset.duration, 10);
-          if (sort === 'newest') return b.dataset.date.localeCompare(a.dataset.date);
+          if (sort === 'default') return parseInt(a.dataset.index || '0', 10) - parseInt(b.dataset.index || '0', 10);
+          if (sort === 'duration-asc') return parseInt(a.dataset.duration || '0', 10) - parseInt(b.dataset.duration || '0', 10);
+          if (sort === 'duration-desc') return parseInt(b.dataset.duration || '0', 10) - parseInt(a.dataset.duration || '0', 10);
+          if (sort === 'newest') return (b.dataset.date || '').localeCompare(a.dataset.date || '');
           return 0;
         }
-
         function apply() {
-          const sorted = cards.slice().sort(comparator);
+          const all = Array.from(grid.querySelectorAll('.card'));
+          const sorted = all.slice().sort(comparator);
           sorted.forEach((c) => grid.appendChild(c));
           let visible = 0;
           sorted.forEach((c) => {
@@ -286,7 +345,6 @@ const themes = [
           });
           if (count) count.textContent = visible + ' videos';
         }
-
         Object.values(inputs).forEach((el) => {
           if (el) el.addEventListener('change', apply);
         });
@@ -294,6 +352,7 @@ const themes = [
         if (reset) {
           reset.addEventListener('click', () => {
             inputs.source.value = 'all';
+            inputs.channel.value = 'all';
             inputs.category.value = 'all';
             inputs.duration.value = 'all';
             inputs.size.value = 'all';
@@ -303,36 +362,218 @@ const themes = [
           });
         }
 
-        apply();
-      })();
-    </script>
+        // ---------- Daily featured (今日推荐) ----------
+        function dayKey(d) {
+          const start = new Date(d.getFullYear(), 0, 0);
+          const diff = d - start;
+          const day = Math.floor(diff / 86400000);
+          return d.getFullYear() * 1000 + day;
+        }
+        function renderFeatured() {
+          const f = document.getElementById('featured');
+          if (!f) return;
+          const biliCards = Array.from(grid.querySelectorAll('.card[data-source="bilibili"]'));
+          if (!biliCards.length) return;
+          const idx = dayKey(new Date()) % biliCards.length;
+          const src = biliCards[idx];
+          const clone = src.cloneNode(true);
+          clone.classList.add('featured-card');
+          clone.classList.remove('hidden');
+          clone.setAttribute('data-featured', '1');
+          const ribbon = document.createElement('span');
+          ribbon.className = 'feat-ribbon';
+          ribbon.textContent = '今日推荐';
+          clone.querySelector('.poster').appendChild(ribbon);
+          f.innerHTML = '';
+          f.appendChild(clone);
+        }
 
-    <script is:inline>
-      (function () {
+        // ---------- Create video ----------
+        const createModal = document.getElementById('create-modal');
+        const createBtn = document.getElementById('create-btn');
+        const createClose = document.getElementById('create-close');
+        const tabLink = document.getElementById('tab-link');
+        const tabFile = document.getElementById('tab-file');
+        const paneLink = document.getElementById('pane-link');
+        const paneFile = document.getElementById('pane-file');
+        const cvUrl = document.getElementById('cv-url');
+        const cvLinkTitle = document.getElementById('cv-link-title');
+        const cvFile = document.getElementById('cv-file');
+        const cvFileTitle = document.getElementById('cv-file-title');
+        const cvCat = document.getElementById('cv-cat');
+        const cvSubmit = document.getElementById('cv-submit');
+        const cvMsg = document.getElementById('cv-msg');
+
+        function openCreate() {
+          createModal.classList.add('open');
+          createModal.setAttribute('aria-hidden', 'false');
+          document.body.style.overflow = 'hidden';
+        }
+        function closeCreate() {
+          createModal.classList.remove('open');
+          createModal.setAttribute('aria-hidden', 'true');
+          document.body.style.overflow = '';
+          cvMsg.textContent = '';
+        }
+        createBtn.addEventListener('click', openCreate);
+        createClose.addEventListener('click', closeCreate);
+        createModal.querySelector('.modal-backdrop').addEventListener('click', closeCreate);
+
+        tabLink.addEventListener('click', () => {
+          paneLink.hidden = false; paneFile.hidden = true;
+          tabLink.classList.add('active'); tabFile.classList.remove('active');
+        });
+        tabFile.addEventListener('click', () => {
+          paneFile.hidden = false; paneLink.hidden = true;
+          tabFile.classList.add('active'); tabLink.classList.remove('active');
+        });
+
+        function escapeHtml(s) {
+          return String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+        }
+        function sourceLabel(s) {
+          return s === 'youtube' ? 'YouTube' : s === 'bilibili' ? 'Bilibili' : s === 'vimeo' ? 'Vimeo' : 'File';
+        }
+        function sizeLabel(s) {
+          return s === 'small' ? '小于 50MB' : s === 'medium' ? '50-100MB' : s === 'large' ? '大于 100MB' : '未知';
+        }
+        function biliEmbed(bvid) {
+          return 'https://player.bilibili.com/player.html?bvid=' + bvid + '&page=1&high_quality=1&danmaku=0&autoplay=0';
+        }
+        function normalizeEmbed(raw) {
+          raw = (raw || '').trim();
+          if (!raw) return null;
+          let u;
+          try { u = new URL(raw); } catch (e) { return null; }
+          const host = u.hostname.replace(/^www\./, '');
+          if (host === 'youtube.com') {
+            const v = u.searchParams.get('v');
+            if (v) return { embedUrl: 'https://www.youtube.com/embed/' + v, source: 'youtube', title: 'YouTube 视频' };
+            if (u.pathname.startsWith('/embed/')) return { embedUrl: raw, source: 'youtube', title: 'YouTube 视频' };
+          }
+          if (host === 'youtu.be') return { embedUrl: 'https://www.youtube.com/embed' + u.pathname, source: 'youtube', title: 'YouTube 视频' };
+          if (host === 'bilibili.com' || host === 'player.bilibili.com') {
+            const m = u.pathname.match(/BV[0-9A-Za-z]+/);
+            if (m) return { embedUrl: biliEmbed(m[0]), source: 'bilibili', title: 'Bilibili 视频' };
+            const bv = u.searchParams.get('bvid');
+            if (bv) return { embedUrl: biliEmbed(bv), source: 'bilibili', title: 'Bilibili 视频' };
+          }
+          if (host === 'vimeo.com') {
+            const id = u.pathname.split('/').filter(Boolean)[0];
+            if (id) return { embedUrl: 'https://player.vimeo.com/video/' + id, source: 'vimeo', title: 'Vimeo 视频' };
+          }
+          if (host === 'player.vimeo.com') return { embedUrl: raw, source: 'vimeo', title: 'Vimeo 视频' };
+          return null;
+        }
+
+        function addCard(obj) {
+          const card = document.createElement('button');
+          card.className = 'card';
+          card.type = 'button';
+          card.dataset.type = obj.type;
+          card.dataset.source = obj.source;
+          card.dataset.category = obj.category;
+          card.dataset.channel = obj.channel || '';
+          card.dataset.duration = obj.durationSec || 0;
+          card.dataset.size = obj.size || 'unknown';
+          card.dataset.date = obj.date || new Date().toISOString().slice(0, 10);
+          card.dataset.index = '9999';
+          card.dataset.embed = obj.embedUrl || '';
+          card.dataset.src = obj.src || '';
+          card.dataset.title = obj.title;
+          card.dataset.description = obj.description || '';
+          card.setAttribute('aria-label', 'Play ' + obj.title);
+          const dur = obj.durationText && obj.durationText !== '—'
+            ? '<span class="duration">' + escapeHtml(obj.durationText) + '</span>'
+            : '';
+          card.innerHTML =
+            '<div class="poster"><span class="ph-title">' + escapeHtml(obj.title) + '</span>' +
+            '<span class="badge ' + obj.source + '">' + sourceLabel(obj.source) + '</span>' + dur +
+            '<span class="play-btn"></span></div>' +
+            '<div class="card-body"><h3 class="card-title">' + escapeHtml(obj.title) + '</h3>' +
+            '<p class="card-desc">' + escapeHtml(obj.description || '') + '</p>' +
+            '<div class="card-meta"><span>' + escapeHtml(obj.category) + '</span>' +
+            (obj.channel ? '<span>' + escapeHtml(obj.channel) + '</span>' : '') +
+            '<span>' + escapeHtml(obj.durationText || '—') + '</span>' +
+            '<span>' + sizeLabel(obj.size) + '</span></div></div>';
+          grid.insertBefore(card, grid.firstChild);
+          apply();
+          return card;
+        }
+
+        cvSubmit.addEventListener('click', () => {
+          cvMsg.textContent = '';
+          const cat = cvCat.value || '其它';
+          if (!paneFile.hidden) {
+            // local file
+            const f = cvFile.files && cvFile.files[0];
+            if (!f) { cvMsg.textContent = '请先选择一个视频文件。'; return; }
+            const url = URL.createObjectURL(f);
+            const title = (cvFileTitle.value || f.name || '本地视频').replace(/\.[^.]+$/, '');
+            addCard({
+              title, description: '本地上传文件', type: 'file', source: 'file',
+              category: cat, channel: '本地', src: url, durationText: '—', size: 'unknown', date: new Date().toISOString().slice(0, 10),
+            });
+            closeCreate();
+          } else {
+            const norm = normalizeEmbed(cvUrl.value);
+            if (!norm) { cvMsg.textContent = '无法识别该链接，请填入 YouTube / Bilibili / Vimeo 视频地址。'; return; }
+            const title = cvLinkTitle.value || norm.title;
+            addCard({
+              title, description: '用户添加的嵌入视频', type: 'embed', source: norm.source,
+              category: cat, channel: '嵌入', embedUrl: norm.embedUrl, durationText: '—', size: 'unknown', date: new Date().toISOString().slice(0, 10),
+            });
+            // persist link embeds across reloads
+            try {
+              const store = JSON.parse(localStorage.getItem('video-user') || '[]');
+              store.push({ title, description: '用户添加的嵌入视频', type: 'embed', source: norm.source, category: cat, channel: '嵌入', embedUrl: norm.embedUrl, durationText: '—', size: 'unknown', date: new Date().toISOString().slice(0, 10) });
+              localStorage.setItem('video-user', JSON.stringify(store.slice(-50)));
+            } catch (e) {}
+            cvUrl.value = ''; cvLinkTitle.value = '';
+            closeCreate();
+          }
+        });
+
+        // restore saved link embeds
+        try {
+          const store = JSON.parse(localStorage.getItem('video-user') || '[]');
+          store.forEach((o) => addCard(o));
+        } catch (e) {}
+
+        // ---------- Theme switch ----------
         const KEY = 'video-theme';
         const wrap = document.getElementById('theme-wrap');
         const current = document.getElementById('theme-current');
         const opts = document.querySelectorAll('.theme-opt');
-
         function labelFor(name) {
           const b = document.querySelector('.theme-opt[data-theme-value="' + name + '"]');
           return b ? b.querySelector('.theme-label').textContent : name;
         }
-        function apply(name) {
+        function applyTheme(name) {
           document.documentElement.dataset.theme = name;
           try { localStorage.setItem(KEY, name); } catch (e) {}
           if (current) current.textContent = labelFor(name);
         }
-
         opts.forEach((b) => {
           b.addEventListener('click', () => {
-            apply(b.getAttribute('data-theme-value'));
+            applyTheme(b.getAttribute('data-theme-value'));
             if (wrap) wrap.removeAttribute('open');
           });
         });
-
         const saved = document.documentElement.dataset.theme;
         if (saved && current) current.textContent = labelFor(saved);
+
+        // ---------- nav scroll state ----------
+        const navEl = document.querySelector('.nav');
+        if (navEl) {
+          const onScroll = () => navEl.classList.toggle('scrolled', window.scrollY > 10);
+          window.addEventListener('scroll', onScroll, { passive: true });
+          onScroll();
+        }
+
+        // ---------- init ----------
+        apply();
+        renderFeatured();
       })();
     </script>
   </body>

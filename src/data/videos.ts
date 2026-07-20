@@ -7,13 +7,30 @@
 //   - vimeo:    https://player.vimeo.com/video/<ID>
 //   - file:     any public .mp4 / .webm URL or "/video/videos/foo.mp4"
 //
-//  Filtering metadata: source, category, durationSec, size
+//  This gallery is Bilibili-first. The seed list below is curated from the
+//  official Bilibili channels 新华社 / 品诺美食开课啦 / 南雍博瑞. Every day the
+//  site surfaces a different "今日推荐" pick (computed client-side from the
+//  date) so the featured content rotates automatically.
+//
+//  You can also add videos at runtime with the "创建视频" button:
+//   - paste a YouTube / Bilibili / Vimeo link to embed it, or
+//   - upload a local video file to play it back (session only).
+//
+//  Filtering metadata: source, category, channel, durationSec, size
 //  After editing, commit & push to `main`; GitHub Actions redeploys to Pages.
 // ============================================================================
 
 export type VideoType = 'embed' | 'file';
 export type VideoSource = 'youtube' | 'bilibili' | 'vimeo' | 'file';
-export type VideoCategory = '音乐' | '教程' | '纪录片' | '动画' | '演示' | '其它';
+export type VideoCategory =
+  | '音乐'
+  | '教程'
+  | '纪录片'
+  | '动画'
+  | '演示'
+  | '美食'
+  | '新闻'
+  | '其它';
 export type VideoSize = 'small' | 'medium' | 'large' | 'unknown';
 
 export interface Video {
@@ -23,6 +40,7 @@ export interface Video {
   type: VideoType;
   source: VideoSource;
   category: VideoCategory;
+  channel?: string; // e.g. 新华社 / 品诺美食 / 南雍博瑞 — shown as a tag
   embedUrl?: string;
   src?: string;
   poster?: string;
@@ -41,73 +59,22 @@ function fmt(totalSeconds: number): string {
   return `${m}:${s.toString().padStart(2, '0')}`;
 }
 
+// Canonical Bilibili embed player URL (danmaku off, no autoplay).
+function bili(bvid: string): string {
+  return `https://player.bilibili.com/player.html?bvid=${bvid}&page=1&high_quality=1&danmaku=0&autoplay=0`;
+}
+
 export const videos: Video[] = [
-  // ───────────── YouTube ─────────────
-  {
-    id: 'yt-1',
-    title: 'Never Gonna Give You Up',
-    description: 'YouTube 经典示例，点击在灯箱中播放。',
-    type: 'embed',
-    source: 'youtube',
-    category: '音乐',
-    embedUrl: 'https://www.youtube.com/embed/dQw4w9WgXcQ',
-    poster: 'https://img.youtube.com/vi/dQw4w9WgXcQ/hqdefault.jpg',
-    durationSec: 213,
-    durationText: fmt(213),
-    size: 'unknown',
-    date: '2024-01-15',
-  },
-  {
-    id: 'yt-2',
-    title: 'Big Buck Bunny',
-    description: 'YouTube 上的开源动画短片，可自由分发。',
-    type: 'embed',
-    source: 'youtube',
-    category: '动画',
-    embedUrl: 'https://www.youtube.com/embed/aqz-KE-bpKQ',
-    poster: 'https://img.youtube.com/vi/aqz-KE-bpKQ/hqdefault.jpg',
-    durationSec: 596,
-    durationText: fmt(596),
-    size: 'unknown',
-    date: '2024-02-08',
-  },
-  {
-    id: 'yt-3',
-    title: 'Gangnam Style',
-    description: 'YouTube 音乐示例，来自官方频道。',
-    type: 'embed',
-    source: 'youtube',
-    category: '音乐',
-    embedUrl: 'https://www.youtube.com/embed/9bZkp7q19f0',
-    poster: 'https://img.youtube.com/vi/9bZkp7q19f0/hqdefault.jpg',
-    durationSec: 253,
-    durationText: fmt(253),
-    size: 'unknown',
-    date: '2024-03-20',
-  },
-  {
-    id: 'yt-4',
-    title: 'YouTube Demo Video',
-    description: 'YouTube 官方示例视频，用于测试播放器。',
-    type: 'embed',
-    source: 'youtube',
-    category: '演示',
-    embedUrl: 'https://www.youtube.com/embed/M7lc1UVf-VE',
-    poster: 'https://img.youtube.com/vi/M7lc1UVf-VE/hqdefault.jpg',
-    durationSec: 120,
-    durationText: fmt(120),
-    size: 'unknown',
-    date: '2024-04-02',
-  },
-  // ───────────── Bilibili ─────────────
+  // ───────────── 已在 B 站验证可播放的示例（保留） ─────────────
   {
     id: 'bl-1',
     title: '【春晚鬼畜】赵本山：我就是念诗之王！【改革春风吹满地】',
     description: 'Bilibili 嵌入示例（已验证可播放），使用官方播放器 iframe，已禁用弹幕。',
     type: 'embed',
     source: 'bilibili',
+    channel: '经典',
     category: '音乐',
-    embedUrl: 'https://player.bilibili.com/player.html?bvid=BV1bW411n7fY&page=1&high_quality=1&danmaku=0&autoplay=0',
+    embedUrl: bili('BV1bW411n7fY'),
     durationSec: 152,
     durationText: fmt(152),
     size: 'unknown',
@@ -119,8 +86,9 @@ export const videos: Video[] = [
     description: 'Bilibili 演示类短视频示例（已验证可播放），用于测试短时长嵌入。',
     type: 'embed',
     source: 'bilibili',
+    channel: '经典',
     category: '演示',
-    embedUrl: 'https://player.bilibili.com/player.html?bvid=BV1Qx411d7HJ&page=1&high_quality=1&danmaku=0&autoplay=0',
+    embedUrl: bili('BV1Qx411d7HJ'),
     durationSec: 139,
     durationText: fmt(139),
     size: 'unknown',
@@ -132,82 +100,150 @@ export const videos: Video[] = [
     description: 'Bilibili 长视频示例（已验证可播放），用于测试长时长（>15 分钟）嵌入与筛选。',
     type: 'embed',
     source: 'bilibili',
+    channel: '经典',
     category: '其它',
-    embedUrl: 'https://player.bilibili.com/player.html?bvid=BV1xx411c7mD&page=1&high_quality=1&danmaku=0&autoplay=0',
+    embedUrl: bili('BV1xx411c7mD'),
     durationSec: 2055,
     durationText: fmt(2055),
     size: 'unknown',
     date: '2024-07-18',
   },
-  // ───────────── Local / file ─────────────
+
+  // ───────────── 品诺美食开课啦（官方 UP：352637817） ─────────────
   {
-    id: 'file-1',
-    title: 'Tears of Steel (file)',
-    description: '本地文件示例，较大体积（>100MB），用于测试大文件播放。',
-    type: 'file',
-    source: 'file',
-    category: '动画',
-    src: 'http://commondatastorage.googleapis.com/gtv-videos-bucket/sample/TearsOfSteel.mp4',
-    durationSec: 734,
-    durationText: fmt(734),
-    size: 'large',
-    date: '2024-02-22',
-  },
-  {
-    id: 'file-2',
-    title: 'Big Buck Bunny (file)',
-    description: '本地文件示例，中等体积，经典开源动画。',
-    type: 'file',
-    source: 'file',
-    category: '动画',
-    src: 'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/BigBuckBunny.mp4',
-    durationSec: 596,
-    durationText: fmt(596),
-    size: 'medium',
-    date: '2024-03-12',
-  },
-  {
-    id: 'file-3',
-    title: 'Sample Clip (file)',
-    description: '本地文件示例，小体积短视频，快速加载。',
-    type: 'file',
-    source: 'file',
-    category: '演示',
-    src: 'https://www.w3schools.com/html/mov_bbb.mp4',
-    durationSec: 10,
-    durationText: fmt(10),
-    size: 'small',
-    date: '2024-08-01',
-  },
-  {
-    id: 'file-4',
-    title: 'Another Local Demo',
-    description: '本地文件演示示例，中等体积，可替换为你自己的 MP4。',
-    type: 'file',
-    source: 'file',
-    category: '演示',
-    src: 'https://commondatastorage.googleapis.com/gtv-videos-bucket/sample/BigBuckBunny.mp4',
-    durationSec: 596,
-    durationText: fmt(596),
-    size: 'medium',
-    date: '2024-06-28',
-  },
-  // ───────────── Vimeo (bonus) ─────────────
-  {
-    id: 'vm-1',
-    title: 'Vimeo Sample',
-    description: 'Vimeo 嵌入示例，展示第三种嵌入来源。',
+    id: 'pn-1',
+    title: '一勺热油直接泼进芝麻酱里，没想到芝麻酱还能这么调？',
+    description: '品诺美食：为什么这样泄出来的芝麻酱反而更香更浓厚？',
     type: 'embed',
-    source: 'vimeo',
-    category: '其它',
-    embedUrl: 'https://player.vimeo.com/video/148751763?title=0&byline=0&portrait=0',
-    poster: 'https://vumbnail.com/148751763.jpg',
-    durationSec: 180,
-    durationText: fmt(180),
+    source: 'bilibili',
+    channel: '品诺美食',
+    category: '美食',
+    embedUrl: bili('BV1baKU6TExL'),
+    durationSec: 110,
+    durationText: fmt(110),
     size: 'unknown',
-    date: '2024-01-30',
+    date: '2026-06-19',
+  },
+  {
+    id: 'pn-2',
+    title: '一个小小的油酥饼，做法和手法就有这么多讲究',
+    description: '品诺美食：跟着面点老师傅学就是靠谱~',
+    type: 'embed',
+    source: 'bilibili',
+    channel: '品诺美食',
+    category: '美食',
+    embedUrl: bili('BV1khNw6tE9t'),
+    durationSec: 216,
+    durationText: fmt(216),
+    size: 'unknown',
+    date: '2026-06-16',
+  },
+  {
+    id: 'pn-3',
+    title: '这个酱牛肉方法真是简单方便，在家轻松都能做出来',
+    description: '品诺美食：配方无保留的家常酱牛肉教程。',
+    type: 'embed',
+    source: 'bilibili',
+    channel: '品诺美食',
+    category: '美食',
+    embedUrl: bili('BV114Nw6cEiX'),
+    durationSec: 157,
+    durationText: fmt(157),
+    size: 'unknown',
+    date: '2026-06-14',
+  },
+
+  // ───────────── 南雍博瑞（官方 UP：1484963066） ─────────────
+  {
+    id: 'ny-1',
+    title: '王府井的夜，全聚德的烟火',
+    description: '南雍博瑞：王府井夜色与全聚德美食记录。',
+    type: 'embed',
+    source: 'bilibili',
+    channel: '南雍博瑞',
+    category: '美食',
+    embedUrl: bili('BV1p3V86sEtV'),
+    durationSec: 151,
+    durationText: fmt(151),
+    size: 'unknown',
+    date: '2026-06-28',
+  },
+  {
+    id: 'ny-2',
+    title: '来广州必吃红米肠，叉烧包，虾饺皇，鲜虾干蒸烧卖，肠粉',
+    description: '南雍博瑞：广州早茶美食巡礼。',
+    type: 'embed',
+    source: 'bilibili',
+    channel: '南雍博瑞',
+    category: '美食',
+    embedUrl: bili('BV13nVc6RErJ'),
+    durationSec: 18,
+    durationText: fmt(18),
+    size: 'unknown',
+    date: '2026-06-25',
+  },
+  {
+    id: 'ny-3',
+    title: '会舞动的广州塔',
+    description: '南雍博瑞：广州塔夜景记录。',
+    type: 'embed',
+    source: 'bilibili',
+    channel: '南雍博瑞',
+    category: '其它',
+    embedUrl: bili('BV1JKVc6NEw4'),
+    durationSec: 0,
+    durationText: fmt(0),
+    size: 'unknown',
+    date: '2026-06-22',
+  },
+
+  // ───────────── 新华社（官方 UP：473837611） ─────────────
+  {
+    id: 'xh-1',
+    title: '外交部：日方在核问题上错判形势将付出沉重代价',
+    description: '新华社：外交部例行记者会快讯。',
+    type: 'embed',
+    source: 'bilibili',
+    channel: '新华社',
+    category: '新闻',
+    embedUrl: bili('BV1D1Km6BECC'),
+    durationSec: 50,
+    durationText: fmt(50),
+    size: 'unknown',
+    date: '2026-06-19',
+  },
+  {
+    id: 'xh-2',
+    title: '日本防卫大臣称“有必要讨论核武器”',
+    description: '新华社：国际时事快讯。',
+    type: 'embed',
+    source: 'bilibili',
+    channel: '新华社',
+    category: '新闻',
+    embedUrl: bili('BV1QkKm66EXE'),
+    durationSec: 54,
+    durationText: fmt(54),
+    size: 'unknown',
+    date: '2026-06-19',
+  },
+  {
+    id: 'xh-3',
+    title: '新华社记者亲历一名17岁巴勒斯坦青年的葬礼',
+    description: '新华社：记者前线纪实。',
+    type: 'embed',
+    source: 'bilibili',
+    channel: '新华社',
+    category: '新闻',
+    embedUrl: bili('BV1cWKm69EXk'),
+    durationSec: 109,
+    durationText: fmt(109),
+    size: 'unknown',
+    date: '2026-06-19',
   },
 ];
+
+// Only Bilibili videos participate in the daily "今日推荐" rotation.
+export const dailyPool = videos.filter((v) => v.source === 'bilibili');
 
 export const filterLabels = {
   source: {
@@ -224,7 +260,16 @@ export const filterLabels = {
     纪录片: '纪录片',
     动画: '动画',
     演示: '演示',
+    美食: '美食',
+    新闻: '新闻',
     其它: '其它',
+  },
+  channel: {
+    all: '全部频道',
+    新华社: '新华社',
+    品诺美食: '品诺美食',
+    南雍博瑞: '南雍博瑞',
+    经典: '经典',
   },
   duration: {
     all: '全部时长',
