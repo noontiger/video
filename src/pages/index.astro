@@ -1,6 +1,15 @@
 ---
 import '../styles/global.css';
-import { videos } from '../data/videos.ts';
+import { videos, filterLabels } from '../data/videos.ts';
+
+const themes = [
+  { id: 'crimson', label: 'Crimson', color: '#ff4757' },
+  { id: 'midnight', label: 'Midnight', color: '#3b82f6' },
+  { id: 'aurora', label: 'Aurora', color: '#a855f7' },
+  { id: 'emerald', label: 'Emerald', color: '#10b981' },
+  { id: 'clean', label: 'Clean', color: '#2563eb' },
+  { id: 'ocean', label: 'Ocean', color: '#06b6d4' },
+];
 ---
 
 <!doctype html>
@@ -9,22 +18,46 @@ import { videos } from '../data/videos.ts';
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Video Gallery</title>
-    <meta name="description" content="A video gallery supporting embedded and local video playback." />
+    <meta name="description" content="A video gallery supporting YouTube, Bilibili, and local video playback with filters and themes." />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
       href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Roboto+Mono:wght@400;500&display=swap"
       rel="stylesheet"
     />
+    <script is:inline>
+      (function () {
+        try {
+          var t = localStorage.getItem('video-theme');
+          if (t) document.documentElement.dataset.theme = t;
+        } catch (e) {}
+      })();
+    </script>
   </head>
   <body>
     <!-- ============ NAV ============ -->
     <nav class="nav">
       <div class="container">
         <a class="nav-logo" href="#top">
-          <span class="play"></span>
-          <span>VIDEO</span>
+          <img src="/video/logo-light.png" alt="Video Gallery" />
         </a>
+
+        <details class="theme-wrap" id="theme-wrap">
+          <summary class="theme-btn" aria-label="切换皮肤">
+            <span class="theme-dot" style="background:var(--accent)"></span>
+            <span id="theme-current">Crimson</span>
+          </summary>
+          <div class="theme-menu">
+            {
+              themes.map((t) => (
+                <button type="button" class="theme-opt" data-theme-value={t.id}>
+                  <span class="theme-dot" style={`background:${t.color}`}></span>
+                  <span class="theme-label">{t.label}</span>
+                </button>
+              ))
+            }
+          </div>
+        </details>
       </div>
     </nav>
 
@@ -33,22 +66,70 @@ import { videos } from '../data/videos.ts';
       <section class="hero">
         <div class="container">
           <h1>Video Collection</h1>
-          <p>Embedded clips and self-hosted videos — all in one place. Click any card to play.</p>
-          <span class="count">{videos.length} videos</span>
+          <p>YouTube / Bilibili / Vimeo / 本地文件 — 一站播放。支持来源、分类、时长、大小筛选。</p>
+          <span class="count" id="count">{videos.length} videos</span>
+        </div>
+      </section>
+
+      <!-- ============ FILTERS ============ -->
+      <section class="filters">
+        <div class="container">
+          <div class="filter-group">
+            <label for="filter-source">来源</label>
+            <select id="filter-source">
+              {Object.entries(filterLabels.source).map(([k, v]) => <option value={k}>{v}</option>)}
+            </select>
+          </div>
+          <div class="filter-group">
+            <label for="filter-category">分类</label>
+            <select id="filter-category">
+              {Object.entries(filterLabels.category).map(([k, v]) => <option value={k}>{v}</option>)}
+            </select>
+          </div>
+          <div class="filter-group">
+            <label for="filter-duration">时长</label>
+            <select id="filter-duration">
+              {Object.entries(filterLabels.duration).map(([k, v]) => <option value={k}>{v}</option>)}
+            </select>
+          </div>
+          <div class="filter-group">
+            <label for="filter-size">大小</label>
+            <select id="filter-size">
+              {Object.entries(filterLabels.size).map(([k, v]) => <option value={k}>{v}</option>)}
+            </select>
+          </div>
+          <div class="filter-group">
+            <label for="filter-sort">排序</label>
+            <select id="filter-sort">
+              {Object.entries(filterLabels.sort).map(([k, v]) => <option value={k}>{v}</option>)}
+            </select>
+          </div>
+          <div class="filter-group">
+            <label for="filter-search">搜索</label>
+            <input type="text" id="filter-search" placeholder="标题 / 描述..." />
+          </div>
+          <button class="btn-reset" type="button" id="filter-reset">重置</button>
         </div>
       </section>
 
       <!-- ============ GRID ============ -->
       <section class="container">
-        <div class="grid">
+        <div class="grid" id="grid">
           {
-            videos.map((v) => (
+            videos.map((v, i) => (
               <button
                 class="card"
                 data-type={v.type}
+                data-source={v.source}
+                data-category={v.category}
+                data-duration={v.durationSec}
+                data-size={v.size}
+                data-date={v.date}
+                data-index={i}
                 data-embed={v.embedUrl ?? ''}
                 data-src={v.src ?? ''}
                 data-title={v.title}
+                data-description={v.description}
                 aria-label={`Play ${v.title}`}
               >
                 <div class="poster">
@@ -57,15 +138,20 @@ import { videos } from '../data/videos.ts';
                   ) : (
                     <span class="ph-title">{v.title}</span>
                   )}
-                  <span class={`badge ${v.type === 'file' ? 'file' : ''}`}>
-                    {v.type === 'embed' ? 'Embed' : 'File'}
+                  <span class={`badge ${v.source}`}>
+                    {v.source === 'youtube' ? 'YouTube' : v.source === 'bilibili' ? 'Bilibili' : v.source === 'vimeo' ? 'Vimeo' : 'File'}
                   </span>
-                  {v.duration && <span class="duration">{v.duration}</span>}
-                  <span class="play-btn"></span>
+                  {v.durationText && v.durationText !== '—' && <span class="duration">{v.durationText}</span>}
+                  <span class="play-btn" />
                 </div>
                 <div class="card-body">
                   <h3 class="card-title">{v.title}</h3>
                   <p class="card-desc">{v.description}</p>
+                  <div class="card-meta">
+                    <span>{filterLabels.category[v.category]}</span>
+                    <span>{v.durationText}</span>
+                    <span>{filterLabels.size[v.size]}</span>
+                  </div>
                 </div>
               </button>
             ))
@@ -80,54 +166,165 @@ import { videos } from '../data/videos.ts';
 
     <!-- ============ MODAL / LIGHTBOX ============ -->
     <div class="modal" id="modal" aria-hidden="true">
-      <div class="modal-backdrop" data-close></div>
+      <div class="modal-backdrop" data-close />
       <div class="modal-box">
         <button class="modal-close" id="modal-close" aria-label="Close">&times;</button>
-        <div class="modal-player" id="modal-player"></div>
-        <p class="modal-cap" id="modal-cap"></p>
+        <div class="modal-player" id="modal-player" />
+        <p class="modal-cap" id="modal-cap" />
       </div>
     </div>
 
-    <script>
-      const modal = document.getElementById('modal');
-      const player = document.getElementById('modal-player');
-      const cap = document.getElementById('modal-cap');
-      const closeBtn = document.getElementById('modal-close');
+    <script is:inline>
+      (function () {
+        const modal = document.getElementById('modal');
+        const player = document.getElementById('modal-player');
+        const cap = document.getElementById('modal-cap');
+        const closeBtn = document.getElementById('modal-close');
 
-      function openVideo(el) {
-        const type = el.dataset.type;
-        const title = el.dataset.title || '';
-        let html = '';
-        if (type === 'embed') {
-          const url = el.dataset.embed;
-          html =
-            '<iframe src="' +
-            url +
-            '" allow="autoplay; encrypted-media; fullscreen; picture-in-picture" allowfullscreen></iframe>';
-        } else {
-          const url = el.dataset.src;
-          html = '<video src="' + url + '" controls autoplay playsinline></video>';
+        function openVideo(el) {
+          const type = el.dataset.type;
+          const title = el.dataset.title || '';
+          let html = '';
+          if (type === 'embed') {
+            const url = el.dataset.embed;
+            html =
+              '<iframe src="' +
+              url +
+              '" allow="autoplay; encrypted-media; fullscreen; picture-in-picture" allowfullscreen></iframe>';
+          } else {
+            const url = el.dataset.src;
+            html = '<video src="' + url + '" controls autoplay playsinline></video>';
+          }
+          player.innerHTML = html;
+          cap.textContent = title;
+          modal.classList.add('open');
+          modal.setAttribute('aria-hidden', 'false');
+          document.body.style.overflow = 'hidden';
         }
-        player.innerHTML = html;
-        cap.textContent = title;
-        modal.classList.add('open');
-        modal.setAttribute('aria-hidden', 'false');
-        document.body.style.overflow = 'hidden';
-      }
 
-      function closeVideo() {
-        modal.classList.remove('open');
-        modal.setAttribute('aria-hidden', 'true');
-        player.innerHTML = '';
-        document.body.style.overflow = '';
-      }
+        function closeVideo() {
+          modal.classList.remove('open');
+          modal.setAttribute('aria-hidden', 'true');
+          player.innerHTML = '';
+          document.body.style.overflow = '';
+        }
 
-      document.querySelectorAll('.card').forEach((c) => c.addEventListener('click', () => openVideo(c)));
-      closeBtn.addEventListener('click', closeVideo);
-      modal.querySelector('.modal-backdrop').addEventListener('click', closeVideo);
-      document.addEventListener('keydown', (e) => {
-        if (e.key === 'Escape') closeVideo();
-      });
+        document.querySelectorAll('.card').forEach((c) => c.addEventListener('click', () => openVideo(c)));
+        closeBtn.addEventListener('click', closeVideo);
+        modal.querySelector('.modal-backdrop').addEventListener('click', closeVideo);
+        document.addEventListener('keydown', (e) => {
+          if (e.key === 'Escape') closeVideo();
+        });
+      })();
+    </script>
+
+    <script is:inline>
+      (function () {
+        const grid = document.getElementById('grid');
+        const cards = Array.from(grid.querySelectorAll('.card'));
+        const count = document.getElementById('count');
+        const inputs = {
+          source: document.getElementById('filter-source'),
+          category: document.getElementById('filter-category'),
+          duration: document.getElementById('filter-duration'),
+          size: document.getElementById('filter-size'),
+          sort: document.getElementById('filter-sort'),
+          search: document.getElementById('filter-search'),
+        };
+        const reset = document.getElementById('filter-reset');
+
+        function durationMatch(sec, range) {
+          if (range === 'all') return true;
+          if (range === 'short') return sec < 300;
+          if (range === 'medium') return sec >= 300 && sec < 900;
+          if (range === 'long') return sec >= 900;
+          return true;
+        }
+
+        function matches(card) {
+          if (inputs.source.value !== 'all' && card.dataset.source !== inputs.source.value) return false;
+          if (inputs.category.value !== 'all' && card.dataset.category !== inputs.category.value) return false;
+          if (!durationMatch(parseInt(card.dataset.duration || '0', 10), inputs.duration.value)) return false;
+          if (inputs.size.value !== 'all' && card.dataset.size !== inputs.size.value) return false;
+          const q = inputs.search.value.trim().toLowerCase();
+          if (q) {
+            const text = ((card.dataset.title || '') + ' ' + (card.dataset.description || '')).toLowerCase();
+            if (!text.includes(q)) return false;
+          }
+          return true;
+        }
+
+        function comparator(a, b) {
+          const sort = inputs.sort.value;
+          if (sort === 'default') return parseInt(a.dataset.index, 10) - parseInt(b.dataset.index, 10);
+          if (sort === 'duration-asc') return parseInt(a.dataset.duration, 10) - parseInt(b.dataset.duration, 10);
+          if (sort === 'duration-desc') return parseInt(b.dataset.duration, 10) - parseInt(a.dataset.duration, 10);
+          if (sort === 'newest') return b.dataset.date.localeCompare(a.dataset.date);
+          return 0;
+        }
+
+        function apply() {
+          const sorted = cards.slice().sort(comparator);
+          sorted.forEach((c) => grid.appendChild(c));
+          let visible = 0;
+          sorted.forEach((c) => {
+            if (matches(c)) {
+              c.classList.remove('hidden');
+              visible++;
+            } else {
+              c.classList.add('hidden');
+            }
+          });
+          if (count) count.textContent = visible + ' videos';
+        }
+
+        Object.values(inputs).forEach((el) => {
+          if (el) el.addEventListener('change', apply);
+        });
+        if (inputs.search) inputs.search.addEventListener('input', apply);
+        if (reset) {
+          reset.addEventListener('click', () => {
+            inputs.source.value = 'all';
+            inputs.category.value = 'all';
+            inputs.duration.value = 'all';
+            inputs.size.value = 'all';
+            inputs.sort.value = 'default';
+            inputs.search.value = '';
+            apply();
+          });
+        }
+
+        apply();
+      })();
+    </script>
+
+    <script is:inline>
+      (function () {
+        const KEY = 'video-theme';
+        const wrap = document.getElementById('theme-wrap');
+        const current = document.getElementById('theme-current');
+        const opts = document.querySelectorAll('.theme-opt');
+
+        function labelFor(name) {
+          const b = document.querySelector('.theme-opt[data-theme-value="' + name + '"]');
+          return b ? b.querySelector('.theme-label').textContent : name;
+        }
+        function apply(name) {
+          document.documentElement.dataset.theme = name;
+          try { localStorage.setItem(KEY, name); } catch (e) {}
+          if (current) current.textContent = labelFor(name);
+        }
+
+        opts.forEach((b) => {
+          b.addEventListener('click', () => {
+            apply(b.getAttribute('data-theme-value'));
+            if (wrap) wrap.removeAttribute('open');
+          });
+        });
+
+        const saved = document.documentElement.dataset.theme;
+        if (saved && current) current.textContent = labelFor(saved);
+      })();
     </script>
   </body>
 </html>
