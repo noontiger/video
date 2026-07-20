@@ -1,0 +1,133 @@
+---
+import '../styles/global.css';
+import { videos } from '../data/videos.ts';
+---
+
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Video Gallery</title>
+    <meta name="description" content="A video gallery supporting embedded and local video playback." />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Roboto+Mono:wght@400;500&display=swap"
+      rel="stylesheet"
+    />
+  </head>
+  <body>
+    <!-- ============ NAV ============ -->
+    <nav class="nav">
+      <div class="container">
+        <a class="nav-logo" href="#top">
+          <span class="play"></span>
+          <span>VIDEO</span>
+        </a>
+      </div>
+    </nav>
+
+    <main id="top">
+      <!-- ============ HERO ============ -->
+      <section class="hero">
+        <div class="container">
+          <h1>Video Collection</h1>
+          <p>Embedded clips and self-hosted videos — all in one place. Click any card to play.</p>
+          <span class="count">{videos.length} videos</span>
+        </div>
+      </section>
+
+      <!-- ============ GRID ============ -->
+      <section class="container">
+        <div class="grid">
+          {
+            videos.map((v) => (
+              <button
+                class="card"
+                data-type={v.type}
+                data-embed={v.embedUrl ?? ''}
+                data-src={v.src ?? ''}
+                data-title={v.title}
+                aria-label={`Play ${v.title}`}
+              >
+                <div class="poster">
+                  {v.poster ? (
+                    <img src={v.poster} alt={v.title} loading="lazy" />
+                  ) : (
+                    <span class="ph-title">{v.title}</span>
+                  )}
+                  <span class={`badge ${v.type === 'file' ? 'file' : ''}`}>
+                    {v.type === 'embed' ? 'Embed' : 'File'}
+                  </span>
+                  {v.duration && <span class="duration">{v.duration}</span>}
+                  <span class="play-btn"></span>
+                </div>
+                <div class="card-body">
+                  <h3 class="card-title">{v.title}</h3>
+                  <p class="card-desc">{v.description}</p>
+                </div>
+              </button>
+            ))
+          }
+        </div>
+      </section>
+    </main>
+
+    <footer class="footer">
+      <div class="container">Built with Astro · Deployed to GitHub Pages</div>
+    </footer>
+
+    <!-- ============ MODAL / LIGHTBOX ============ -->
+    <div class="modal" id="modal" aria-hidden="true">
+      <div class="modal-backdrop" data-close></div>
+      <div class="modal-box">
+        <button class="modal-close" id="modal-close" aria-label="Close">&times;</button>
+        <div class="modal-player" id="modal-player"></div>
+        <p class="modal-cap" id="modal-cap"></p>
+      </div>
+    </div>
+
+    <script>
+      const modal = document.getElementById('modal');
+      const player = document.getElementById('modal-player');
+      const cap = document.getElementById('modal-cap');
+      const closeBtn = document.getElementById('modal-close');
+
+      function openVideo(el) {
+        const type = el.dataset.type;
+        const title = el.dataset.title || '';
+        let html = '';
+        if (type === 'embed') {
+          const url = el.dataset.embed;
+          html =
+            '<iframe src="' +
+            url +
+            '" allow="autoplay; encrypted-media; fullscreen; picture-in-picture" allowfullscreen></iframe>';
+        } else {
+          const url = el.dataset.src;
+          html = '<video src="' + url + '" controls autoplay playsinline></video>';
+        }
+        player.innerHTML = html;
+        cap.textContent = title;
+        modal.classList.add('open');
+        modal.setAttribute('aria-hidden', 'false');
+        document.body.style.overflow = 'hidden';
+      }
+
+      function closeVideo() {
+        modal.classList.remove('open');
+        modal.setAttribute('aria-hidden', 'true');
+        player.innerHTML = '';
+        document.body.style.overflow = '';
+      }
+
+      document.querySelectorAll('.card').forEach((c) => c.addEventListener('click', () => openVideo(c)));
+      closeBtn.addEventListener('click', closeVideo);
+      modal.querySelector('.modal-backdrop').addEventListener('click', closeVideo);
+      document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') closeVideo();
+      });
+    </script>
+  </body>
+</html>
