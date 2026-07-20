@@ -184,22 +184,31 @@ const themes = [
         function openVideo(el) {
           const type = el.dataset.type;
           const title = el.dataset.title || '';
+          // Open the modal BEFORE injecting the player so the iframe initializes
+          // with correct dimensions — Bilibili/YouTube players size from the
+          // container, and a 0×0 start (inside a display:none modal) breaks them.
+          modal.classList.add('open');
+          modal.setAttribute('aria-hidden', 'false');
+          document.body.style.overflow = 'hidden';
           let html = '';
           if (type === 'embed') {
             const url = el.dataset.embed;
+            // referrerpolicy="no-referrer" is REQUIRED for Bilibili's player to
+            // load on third-party domains (GitHub Pages): without it the browser
+            // sends Referer: https://noontiger.github.io/video/ and Bilibili
+            // rejects the embed with a black screen / "加载失败".
             html =
               '<iframe src="' +
               url +
-              '" allow="autoplay; encrypted-media; fullscreen; picture-in-picture" allowfullscreen></iframe>';
+              '" referrerpolicy="no-referrer" scrolling="no" ' +
+              'allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; fullscreen" ' +
+              'allowfullscreen></iframe>';
           } else {
             const url = el.dataset.src;
             html = '<video src="' + url + '" controls autoplay playsinline></video>';
           }
           player.innerHTML = html;
           cap.textContent = title;
-          modal.classList.add('open');
-          modal.setAttribute('aria-hidden', 'false');
-          document.body.style.overflow = 'hidden';
         }
 
         function closeVideo() {
