@@ -69,7 +69,7 @@ const themes = [
       <section class="hero">
         <div class="container">
           <h1>Video Collection</h1>
-          <p>Bilibili 优先 · 支持 YouTube / Vimeo 嵌入与本地文件播放 · 每日自动推荐 · 来源 / 频道 / 分类 / 时长筛选。</p>
+          <p>Bilibili 优先 · 支持 YouTube / Vimeo 嵌入与本地文件播放 · 每日自动推荐 · 分类 / 时长 / 大小 / 排序 / 来源筛选。</p>
           <span class="count" id="count">{videos.length} videos</span>
         </div>
       </section>
@@ -82,18 +82,6 @@ const themes = [
       <!-- ============ FILTERS（横向） ============ -->
       <section class="filters">
         <div class="container filters-row">
-          <div class="filter-group">
-            <label for="filter-source">来源</label>
-            <select id="filter-source">
-              {Object.entries(filterLabels.source).map(([k, v]) => <option value={k}>{v}</option>)}
-            </select>
-          </div>
-          <div class="filter-group">
-            <label for="filter-channel">频道</label>
-            <select id="filter-channel">
-              {Object.entries(filterLabels.channel).map(([k, v]) => <option value={k}>{v}</option>)}
-            </select>
-          </div>
           <div class="filter-group">
             <label for="filter-category">分类</label>
             <select id="filter-category">
@@ -116,6 +104,12 @@ const themes = [
             <label for="filter-sort">排序</label>
             <select id="filter-sort">
               {Object.entries(filterLabels.sort).map(([k, v]) => <option value={k}>{v}</option>)}
+            </select>
+          </div>
+          <div class="filter-group">
+            <label for="filter-source">来源</label>
+            <select id="filter-source">
+              {Object.entries(filterLabels.source).map(([k, v]) => <option value={k}>{v}</option>)}
             </select>
           </div>
           <div class="filter-group grow">
@@ -293,7 +287,6 @@ const themes = [
         const count = document.getElementById('count');
         const inputs = {
           source: document.getElementById('filter-source'),
-          channel: document.getElementById('filter-channel'),
           category: document.getElementById('filter-category'),
           duration: document.getElementById('filter-duration'),
           size: document.getElementById('filter-size'),
@@ -311,7 +304,6 @@ const themes = [
         }
         function matches(card) {
           if (inputs.source.value !== 'all' && card.dataset.source !== inputs.source.value) return false;
-          if (inputs.channel.value !== 'all' && (card.dataset.channel || '') !== inputs.channel.value) return false;
           if (inputs.category.value !== 'all' && card.dataset.category !== inputs.category.value) return false;
           if (!durationMatch(parseInt(card.dataset.duration || '0', 10), inputs.duration.value)) return false;
           if (inputs.size.value !== 'all' && card.dataset.size !== inputs.size.value) return false;
@@ -352,7 +344,6 @@ const themes = [
         if (reset) {
           reset.addEventListener('click', () => {
             inputs.source.value = 'all';
-            inputs.channel.value = 'all';
             inputs.category.value = 'all';
             inputs.duration.value = 'all';
             inputs.size.value = 'all';
