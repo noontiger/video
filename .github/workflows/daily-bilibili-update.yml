@@ -1,0 +1,75 @@
+name: Daily Bilibili Update
+
+# Fetches the latest (and a few popular) videos from the configured Bilibili UPs,
+# regenerates src/data/videos.ts, commits it to main, then builds & deploys to Pages.
+# No local push needed — this runs entirely on GitHub.
+
+on:
+  schedule:
+    # 00:00 Beijing time (UTC+8) == 16:00 UTC.
+    - cron: '0 16 * * *'
+  workflow_dispatch: {}        # allows a manual test run from the Actions tab
+
+permissions:
+  contents: write              # push the refreshed videos.ts back to main
+  pages: write                 # deploy to GitHub Pages
+  id-token: write
+
+concurrency:
+  group: pages                 # avoid overlapping Pages deployments
+  cancel-in-progress: true
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout main
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+          token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Install dependencies
+        run: npm install
+
+      - name: Fetch & refresh videos from Bilibili
+        run: node scripts/update-bilibili.mjs
+
+      - name: Commit changes
+        id: commit
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add src/data/videos.ts
+          if git diff --cached --quiet; then
+            echo "No changes to commit"
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+          else
+            git commit -m "chore: daily Bilibili video refresh"
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Push to main
+        if: steps.commit.outputs.changed == 'true'
+        run: git push origin main
+
+      - name: Build
+        run: npm run build
+
+      - name: Configure Pages
+        uses: actions/configure-pages@v5
+
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: ./dist
+
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
