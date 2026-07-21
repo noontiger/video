@@ -2,7 +2,19 @@ name: Daily Bilibili Update
 
 # Fetches the latest (and a few popular) videos from the configured Bilibili UPs,
 # regenerates src/data/videos.ts, commits it to main, then builds & deploys to Pages.
-# No local push needed — this runs entirely on GitHub.
+# No local push needed — this runs automatically as a service.
+#
+# IMPORTANT — runner requirement:
+#   Bilibili rejects requests from cloud/datacenter IPs (GitHub's hosted runners
+#   get HTTP 412 / -352 风控校验失败). So this MUST run on a SELF-HOSTED RUNNER
+#   on a machine in your own network (a Chinese/residential IP that Bilibili trusts).
+#   Register a runner tagged "bilibili" at:
+#     Repo → Settings → Actions → Runners → New self-hosted runner
+#   and keep it running (needs Node 22 + network access to bilibili.com & github.com).
+#   Until a matching runner exists, scheduled runs simply queue and wait — the site
+#   keeps its last good videos.ts, so nothing breaks.
+#   To try GitHub-hosted runners instead, change runs-on to ubuntu-latest (will
+#   likely fail at the Bilibili fetch step due to IP risk control).
 
 on:
   schedule:
@@ -21,7 +33,7 @@ concurrency:
 
 jobs:
   update:
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, bilibili]
     steps:
       - name: Checkout main
         uses: actions/checkout@v4
